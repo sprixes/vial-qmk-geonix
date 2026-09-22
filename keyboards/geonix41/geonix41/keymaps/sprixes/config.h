@@ -1,0 +1,40 @@
+// Copyright 2026
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#pragma once
+
+#define DYNAMIC_KEYMAP_LAYER_COUNT 7
+#define VIAL_TAP_DANCE_ENTRIES 4
+#define VIAL_COMBO_ENTRIES 4
+#define VIAL_KEY_OVERRIDE_ENTRIES 4
+#define VIAL_ALT_REPEAT_KEY_ENTRIES 4
+#define DYNAMIC_MACRO_NO_NESTING
+
+#define MOUSEKEY_INERTIA
+#define MOUSEKEY_DELAY 0
+#define MOUSEKEY_INTERVAL 8
+#define MOUSEKEY_TIME_TO_MAX 64
+#define MOUSEKEY_MAX_SPEED 40
+#define MOUSEKEY_MOVE_DELTA 1
+#define MOUSEKEY_IDLE_FRICTION 0.05f
+#define MOUSEKEY_REVERSE_FRICTION 16.0f
+#define MOUSEKEY_RELEASE_FRICTION 28.0f
+#define USB_POLLING_INTERVAL_MS 5
+
+// Keep the same Vial identity as the existing Geonix hardware definition.
+#define VIAL_KEYBOARD_UID {0xA1, 0xB2, 0xC3, 0xD4, 0xE5, 0xF6, 0x11, 0x22}
+#define VIAL_UNLOCK_COMBO_ROWS {0, 0}
+#define VIAL_UNLOCK_COMBO_COLS {0, 1}
+#define DYNAMIC_KEYMAP_EEPROM_MAX_ADDR 1151
+
+// Required by the Geonix custom EEPROM implementation.
+#define EEPROM_SIZE 1152
+
+#define FEE_PAGE_SIZE 0x200
+#define FEE_PAGE_COUNT 8
+#define FEE_PAGE_BASE_ADDRESS 0x1F000
+#define FEE_MCU_FLASH_SIZE 0x1000
+
+#define EECONFIG_USER_DATA_SIZE 4
+#define EECONFIG_KB_DATA_SIZE 1
+#define TRANSIENT_EEPROM_SIZE 4096

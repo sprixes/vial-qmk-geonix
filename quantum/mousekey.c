@@ -47,8 +47,17 @@ static uint8_t        mousekey_wheel_repeat = 0;
 static uint8_t mousekey_frame     = 0; // track whether gesture is inactive, first frame, or repeating
 static int8_t  mousekey_x_dir     = 0; // -1 / 0 / 1 = left / neutral / right
 static int8_t  mousekey_y_dir     = 0; // -1 / 0 / 0 = up / neutral / down
-static int8_t  mousekey_x_inertia = 0; // current velocity, limit +/- MOUSEKEY_TIME_TO_MAX
-static int8_t  mousekey_y_inertia = 0; // ...
+#    ifndef MOUSEKEY_IDLE_FRICTION
+#        define MOUSEKEY_IDLE_FRICTION 0.05f
+#    endif
+#    ifndef MOUSEKEY_REVERSE_FRICTION
+#        define MOUSEKEY_REVERSE_FRICTION 16.0f
+#    endif
+#    ifndef MOUSEKEY_RELEASE_FRICTION
+#        define MOUSEKEY_RELEASE_FRICTION 28.0f
+#    endif
+static float mousekey_x_inertia = 0; // current velocity, limit +/- MOUSEKEY_TIME_TO_MAX
+static float mousekey_y_inertia = 0; // ...
 #endif
 #ifdef MK_KINETIC_SPEED
 static uint16_t mouse_timer = 0;
@@ -114,46 +123,19 @@ static uint8_t move_unit(void) {
 #            else // MOUSEKEY_INERTIA mode
 
 static int8_t move_unit(uint8_t axis) {
-    int16_t unit;
-
-    // handle X or Y axis
-    int8_t inertia, dir;
-    if (axis) {
-        inertia = mousekey_y_inertia;
-        dir     = mousekey_y_dir;
-    } else {
-        inertia = mousekey_x_inertia;
-        dir     = mousekey_x_dir;
-    }
-
-    if (mousekey_frame < 2) { // first frame(s): initial keypress moves one pixel
+    const float  inertia = axis ? mousekey_y_inertia : mousekey_x_inertia;
+    const int8_t dir     = axis ? mousekey_y_dir : mousekey_x_dir;
+    const float  delta   = MOUSEKEY_MOVE_DELTA;
+    float        unit    = dir * delta * 2.0f;
+    if (mousekey_frame < 2) {
         mousekey_frame = 1;
-        unit           = dir * MOUSEKEY_MOVE_DELTA;
-    } else { // acceleration
-        // linear acceleration (is here for reference, but doesn't feel as good during use)
-        // unit = (MOUSEKEY_MOVE_DELTA * mk_max_speed * inertia) / mk_time_to_max;
-
-        // x**2 acceleration (quadratic, more precise for short movements)
-        int16_t percent = (inertia << 8) / mk_time_to_max;
-        percent         = ((int32_t)percent * percent) >> 8;
-        if (inertia < 0) percent = -percent;
-
-        // unit = sign(inertia) + (percent of max speed)
-        if (inertia > 0)
-            unit = 1;
-        else if (inertia < 0)
-            unit = -1;
-        else
-            unit = 0;
-
-        unit = unit + ((mk_max_speed * percent) >> 8);
+    } else {
+        const float ramp = mk_time_to_max ? mk_time_to_max : 1;
+        unit += delta * mk_max_speed * inertia / (2.0f * ramp);
     }
-
-    if (unit > MOUSEKEY_MOVE_MAX)
-        unit = MOUSEKEY_MOVE_MAX;
-    else if (unit < -MOUSEKEY_MOVE_MAX)
-        unit = -MOUSEKEY_MOVE_MAX;
-    return unit;
+    if (unit > MOUSEKEY_MOVE_MAX) unit = MOUSEKEY_MOVE_MAX;
+    if (unit < -MOUSEKEY_MOVE_MAX) unit = -MOUSEKEY_MOVE_MAX;
+    return (int8_t)unit;
 }
 
 #            endif // end MOUSEKEY_INERTIA mode
@@ -285,16 +267,14 @@ static uint8_t wheel_unit(void) {
 
 #    ifdef MOUSEKEY_INERTIA
 
-static int8_t calc_inertia(int8_t direction, int8_t velocity) {
-    // simulate acceleration and deceleration
+static int8_t calc_inertia(int8_t direction, float velocity) {
+    // Match the Planck implementation: returning int8_t intentionally
+    // quantizes per-axis decay and direction changes on every frame.
+    if (direction == 0 && velocity != 0)
+        velocity = velocity * (256 - MOUSEKEY_IDLE_FRICTION) / 256;
+    else if ((direction < 0 && velocity > 0) || (direction > 0 && velocity < 0))
+        velocity = velocity * (256 - MOUSEKEY_REVERSE_FRICTION) / 256;
 
-    // deceleration
-    if ((direction > -1) && (velocity < 0))
-        velocity = (velocity + 1) * (256 - MOUSEKEY_FRICTION) / 256;
-    else if ((direction < 1) && (velocity > 0))
-        velocity = velocity * (256 - MOUSEKEY_FRICTION) / 256;
-
-    // acceleration
     if ((direction > 0) && (velocity < mk_time_to_max))
         velocity++;
     else if ((direction < 0) && (velocity > -mk_time_to_max))
@@ -302,6 +282,19 @@ static int8_t calc_inertia(int8_t direction, int8_t velocity) {
 
     return velocity;
 }
+
+static void apply_combined_inertia(float *vx, float *vy) {
+    // Scaling both components by the same factor is equivalent to scaling
+    // the vector magnitude while preserving its angle, without pulling the
+    // large trigonometry routines into this constrained controller image.
+    const float decay = (256.0f - MOUSEKEY_RELEASE_FRICTION) / 256.0f;
+    *vx *= decay;
+    *vy *= decay;
+}
+
+_Static_assert(MOUSEKEY_RELEASE_FRICTION > 0 && MOUSEKEY_RELEASE_FRICTION <= 256, "Release friction must be in (0, 256]");
+_Static_assert(MOUSEKEY_IDLE_FRICTION >= 0 && MOUSEKEY_IDLE_FRICTION <= 256, "Idle friction must be in [0, 256]");
+_Static_assert(MOUSEKEY_REVERSE_FRICTION >= 0 && MOUSEKEY_REVERSE_FRICTION <= 256, "Reverse friction must be in [0, 256]");
 
 #    endif
 
@@ -318,8 +311,12 @@ void mousekey_task(void) {
 
     // if an animation is in progress and it's time for the next frame
     if ((mousekey_frame) && timer_elapsed(last_timer_c) > ((mousekey_frame > 1) ? mk_interval : mk_delay * 10)) {
-        mousekey_x_inertia = calc_inertia(mousekey_x_dir, mousekey_x_inertia);
-        mousekey_y_inertia = calc_inertia(mousekey_y_dir, mousekey_y_inertia);
+        if (mousekey_x_dir == 0 && mousekey_y_dir == 0) {
+            apply_combined_inertia(&mousekey_x_inertia, &mousekey_y_inertia);
+        } else {
+            mousekey_x_inertia = calc_inertia(mousekey_x_dir, mousekey_x_inertia);
+            mousekey_y_inertia = calc_inertia(mousekey_y_dir, mousekey_y_inertia);
+        }
 
         mouse_report.x = move_unit(0);
         mouse_report.y = move_unit(1);
