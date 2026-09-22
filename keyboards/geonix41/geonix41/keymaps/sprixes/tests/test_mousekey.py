@@ -27,7 +27,7 @@ assert set(re.findall(r'\[(_\w+)\]\s*=\s*\{\s*ENCODER_CCW_CW', layout)) == expec
 definition = json.loads((keymap / "vial.json").read_text())
 positions = [item for row in definition["layouts"]["keymap"] for item in row if isinstance(item, str)]
 assert len(positions) == 48 and set(positions) == {f"{r},{c}" for r in range(4) for c in range(12)}
-print("PASS: seven 48-position layers, encoder coverage and Vial matrix", flush=True)
+print("PASS: seven 48-position layers, encoder coverage and layout matrix", flush=True)
 
 def without_includes(text):
     return re.sub(r'^\s*#\s*(?:include|pragma).*$', '', text, flags=re.M)
@@ -41,6 +41,7 @@ shim = """
 #include <string.h>
 #include <assert.h>
 #include <stdio.h>
+#include <math.h>
 typedef struct { uint8_t buttons; int8_t x, y, v, h; } report_mouse_t;
 static uint16_t clock_ms;
 static report_mouse_t last_sent;
@@ -114,6 +115,6 @@ program = shim + without_includes(config) + without_includes(header) + without_i
 with tempfile.TemporaryDirectory(prefix="sprixes-mouse-test-") as directory:
     executable = str(Path(directory) / "mouse_test")
     subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-Werror", "-Wno-unused-function",
-                    "-fsanitize=undefined", "-x", "c", "-", "-o", executable],
+                    "-fsanitize=undefined", "-x", "c", "-", "-o", executable, "-lm"],
                    input=program, text=True, check=True)
     subprocess.run([executable], check=True)

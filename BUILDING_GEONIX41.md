@@ -49,34 +49,37 @@ keymap source, not the generated firmware.
 
 Edit `keymaps/sprixes/config.h` under the keyboard directory. Defaults are:
 0 ms delay, 8 ms movement interval, speed 40, ramp 64, movement delta 1,
-and 5 ms USB polling. Larger ramp values take longer to reach maximum speed.
+5 ms USB polling, and 8 ms key debounce to match the Planck configuration.
+Larger ramp values take longer to reach maximum speed.
 
 The three `MOUSEKEY_*_FRICTION` values control an idle axis while another
 is held (0.05), direction reversal (16), and release of all directions (28).
 They use a 256 scale; higher values slow movement faster. Release friction
 must be greater than zero. As in the Planck implementation, per-axis inertia
 is quantized to an integer each frame while combined release inertia retains
-fractional velocity. Combined decay scales both vector components directly;
-this is mathematically equivalent to the Planck magnitude/angle calculation
-without linking large trigonometry routines. Vial's saved mouse settings can
-override the compiled timing/speed defaults.
+fractional velocity. Combined decay uses the same magnitude-and-angle
+calculation as the Planck implementation.
 
 The corrected inertia implementation lives in `quantum/mousekey.c`, making it
 easy to keep synchronized with the Planck configuration. It is selected by
 `MOUSEKEY_INERTIA`; keymaps that do not enable inertia retain the regular QMK
 mouse behavior. The friction macros have defaults in that source file.
 
-## Applying changed defaults
+## VIA and applying changed defaults
 
-Vial stores mappings and settings in EEPROM. Reflashing alone may retain old
-mappings, including the former four-layer layout. Save your current Vial
-layout first. To load the new compiled defaults, use the keyboard's supported
-EEPROM reset procedure; this clears saved customizations. Do not immediately
-restore an old layout over the new seven-layer defaults.
+Sprixes keeps the VIA dynamic keymap and Raw HID support required by the
+Geonix vendor library. This fork's dynamic macro decoder also requires the
+Vial core, so that remains enabled. VialRGB, QMK Settings, tap dance, combos,
+key overrides, repeat key, Caps Word and layer lock are disabled because this
+keymap does not use them.
 
-EEPROM remains 1,152 bytes. Sprixes reserves four Vial entries each for tap
-dance, combos, key overrides and alternate-repeat mappings, leaving 250 bytes
-for Vial macros in the verified build. The separate QMK dynamic macros use
+VIA/Vial stores mappings in EEPROM. Reflashing alone may retain old mappings,
+including the former four-layer layout. Save your current layout first. To
+load the new compiled defaults, use the keyboard's supported EEPROM reset
+procedure; this clears saved customizations. Do not immediately restore an old
+layout over the new seven-layer defaults.
+
+EEPROM remains 1,152 bytes. The separate QMK dynamic macros use
 Record/Stop/Play on Adjust, prohibit nesting, and are lost on power-off.
 
 ## Checks

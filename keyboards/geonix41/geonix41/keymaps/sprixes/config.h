@@ -4,10 +4,6 @@
 #pragma once
 
 #define DYNAMIC_KEYMAP_LAYER_COUNT 7
-#define VIAL_TAP_DANCE_ENTRIES 4
-#define VIAL_COMBO_ENTRIES 4
-#define VIAL_KEY_OVERRIDE_ENTRIES 4
-#define VIAL_ALT_REPEAT_KEY_ENTRIES 4
 #define DYNAMIC_MACRO_NO_NESTING
 
 #define MOUSEKEY_INERTIA
@@ -21,7 +17,10 @@
 #define MOUSEKEY_RELEASE_FRICTION 28.0f
 #define USB_POLLING_INTERVAL_MS 5
 
-// Keep the same Vial identity as the existing Geonix hardware definition.
+// Match the Sprixes Planck key debounce timing.
+#undef DEBOUNCE
+#define DEBOUNCE 8
+
 #define VIAL_KEYBOARD_UID {0xA1, 0xB2, 0xC3, 0xD4, 0xE5, 0xF6, 0x11, 0x22}
 #define VIAL_UNLOCK_COMBO_ROWS {0, 0}
 #define VIAL_UNLOCK_COMBO_COLS {0, 1}

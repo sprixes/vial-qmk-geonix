@@ -17,6 +17,7 @@
 
 #include <stdint.h>
 #include <string.h>
+#include <math.h>
 #include "keycode.h"
 #include "host.h"
 #include "timer.h"
@@ -284,12 +285,17 @@ static int8_t calc_inertia(int8_t direction, float velocity) {
 }
 
 static void apply_combined_inertia(float *vx, float *vy) {
-    // Scaling both components by the same factor is equivalent to scaling
-    // the vector magnitude while preserving its angle, without pulling the
-    // large trigonometry routines into this constrained controller image.
-    const float decay = (256.0f - MOUSEKEY_RELEASE_FRICTION) / 256.0f;
-    *vx *= decay;
-    *vy *= decay;
+    // Match the Planck implementation: decay the combined velocity magnitude
+    // and reconstruct both components while preserving the original angle.
+    float velocity_magnitude = sqrt((*vx) * (*vx) + (*vy) * (*vy));
+    float angle              = atan2(*vy, *vx);
+
+    if (velocity_magnitude > 0) {
+        velocity_magnitude = (velocity_magnitude * (256 - MOUSEKEY_RELEASE_FRICTION)) / 256;
+    }
+
+    *vx = (float)(velocity_magnitude * cos(angle));
+    *vy = (float)(velocity_magnitude * sin(angle));
 }
 
 _Static_assert(MOUSEKEY_RELEASE_FRICTION > 0 && MOUSEKEY_RELEASE_FRICTION <= 256, "Release friction must be in (0, 256]");
